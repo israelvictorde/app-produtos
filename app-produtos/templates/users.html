@@ -1,0 +1,453 @@
+{% extends "base.html" %}
+
+{% block title %}Usuários - APP Produtos{% endblock %}
+
+{% block content %}
+<div class="users-container">
+    <div class="page-header">
+        <h2><i class="fas fa-users"></i> Gerenciar Usuários</h2>
+        <p>Gerencie os usuários do sistema</p>
+    </div>
+
+    <div class="users-actions">
+        <button class="btn btn-primary btn-lg" onclick="openUserModal()">
+            <i class="fas fa-user-plus"></i>
+            Novo Usuário
+        </button>
+        <div class="search-box">
+            <input type="text" id="userSearchInput" placeholder="Buscar usuários..." onkeyup="searchUsers()">
+            <i class="fas fa-search"></i>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="users-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Usuário</th>
+                    <th>Nome</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Produtos</th>
+                    <th>Cadastro</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="usersTableBody">
+                {% for user in users %}
+                <tr data-user-id="{{ user.id }}" data-username="{{ user.username.lower() }}" data-name="{{ user.full_name.lower() if user.full_name else '' }}">
+                    <td>{{ user.id }}</td>
+                    <td>
+                        <div class="user-info">
+                            <i class="fas fa-user"></i>
+                            {{ user.username }}
+                            {% if user.username == session.username %}
+                            <span class="badge badge-primary">Você</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="user-full-name">{{ user.full_name or 'N/A' }}</td>
+                    <td class="user-email">{{ user.email }}</td>
+                    <td>
+                        <span class="status-badge {% if user.is_active %}active{% else %}inactive{% endif %}">
+                            <i class="fas fa-circle"></i>
+                            {{ 'Ativo' if user.is_active else 'Inativo' }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="product-count">{{ user.products|length }}</span>
+                    </td>
+                    <td>{{ user.created_at.strftime('%d/%m/%Y') }}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn btn-sm btn-warning" onclick="editUser({{ user.id }})" title="Editar" {% if user.username == session.username %}disabled{% endif %}>
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteUser({{ user.id }})" title="Excluir" {% if user.username == session.username %}disabled{% endif %}>
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            <button class="btn btn-sm btn-{% if user.is_active %}secondary{% else %}success{% endif %}" onclick="toggleUserStatus({{ user.id }}, {% if user.is_active %}true{% else %}false{% endif %})" title="{% if user.is_active %}Desativar{% else %}Ativar{% endif %}">
+                                <i class="fas fa-{% if user.is_active %}ban{% else %}check{% endif %}"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if not users %}
+    <div class="empty-state">
+        <i class="fas fa-users-slash"></i>
+        <h3>Nenhum usuário encontrado</h3>
+        <p>Cadastre o primeiro usuário do sistema!</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal para cadastrar/editar usuário -->
+<div id="userModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3 id="userModalTitle"><i class="fas fa-user-plus"></i> Cadastrar Novo Usuário</h3>
+            <span class="close" onclick="closeUserModal()">&times;</span>
+        </div>
+        
+        <form id="userForm" class="modal-form">
+            <input type="hidden" id="userId" name="user_id">
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="userFullName">
+                        <i class="fas fa-id-card"></i>
+                        Nome Completo:
+                    </label>
+                    <input type="text" id="userFullName" name="full_name" required placeholder="Digite o nome completo">
+                </div>
+                
+                <div class="form-group">
+                    <label for="userUsername">
+                        <i class="fas fa-user"></i>
+                        Usuário:
+                    </label>
+                    <input type="text" id="userUsername" name="username" required placeholder="Escolha um nome de usuário">
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="userEmail">
+                    <i class="fas fa-envelope"></i>
+                    Email:
+                </label>
+                <input type="email" id="userEmail" name="email" required placeholder="Digite o email">
+            </div>
+            
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="userPassword">
+                        <i class="fas fa-key"></i>
+                        Senha:
+                    </label>
+                    <input type="password" id="userPassword" name="password" minlength="6" placeholder="Mínimo 6 caracteres">
+                    <small id="passwordHelp" class="form-text">Deixe em branco para manter a senha atual</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="userConfirmPassword">
+                        <i class="fas fa-key"></i>
+                        Confirmar Senha:
+                    </label>
+                    <input type="password" id="userConfirmPassword" placeholder="Confirme a senha">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="userIsActive">
+                    <i class="fas fa-toggle-on"></i>
+                    Status:
+                </label>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="userIsActive" name="is_active" checked>
+                    <label for="userIsActive" class="checkbox-label">Usuário ativo</label>
+                </div>
+            </div>
+            
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeUserModal()">Cancelar</button>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i>
+                    <span id="submitButtonText">Salvar Usuário</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal de confirmação de exclusão -->
+<div id="deleteModal" class="modal">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">
+            <h3><i class="fas fa-exclamation-triangle"></i> Confirmar Exclusão</h3>
+        </div>
+        <div class="modal-body">
+            <p>Tem certeza que deseja excluir o usuário <strong id="deleteUserName"></strong>?</p>
+            <p class="text-danger">Esta ação não pode ser desfeita!</p>
+        </div>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeDeleteModal()">Cancelar</button>
+            <button type="button" class="btn btn-danger" onclick="confirmDelete()">
+                <i class="fas fa-trash"></i>
+                Excluir
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentUserId = null;
+let userToDelete = null;
+
+function openUserModal(user = null) {
+    const modal = document.getElementById('userModal');
+    const title = document.getElementById('userModalTitle');
+    const submitText = document.getElementById('submitButtonText');
+    const passwordField = document.getElementById('userPassword');
+    const confirmPasswordField = document.getElementById('userConfirmPassword');
+    const passwordHelp = document.getElementById('passwordHelp');
+    
+    if (user) {
+        title.innerHTML = '<i class="fas fa-edit"></i> Editar Usuário';
+        submitText.textContent = 'Atualizar Usuário';
+        document.getElementById('userId').value = user.id;
+        document.getElementById('userFullName').value = user.full_name || '';
+        document.getElementById('userUsername').value = user.username || '';
+        document.getElementById('userEmail').value = user.email || '';
+        document.getElementById('userIsActive').checked = user.is_active;
+        
+        // Para edição, senha não é obrigatória
+        passwordField.required = false;
+        confirmPasswordField.required = false;
+        passwordHelp.style.display = 'block';
+        
+        currentUserId = user.id;
+    } else {
+        title.innerHTML = '<i class="fas fa-user-plus"></i> Cadastrar Novo Usuário';
+        submitText.textContent = 'Salvar Usuário';
+        document.getElementById('userForm').reset();
+        document.getElementById('userIsActive').checked = true;
+        
+        // Para novo usuário, senha é obrigatória
+        passwordField.required = true;
+        confirmPasswordField.required = true;
+        passwordHelp.style.display = 'none';
+        
+        currentUserId = null;
+    }
+    
+    modal.style.display = 'block';
+}
+
+function closeUserModal() {
+    document.getElementById('userModal').style.display = 'none';
+    currentUserId = null;
+}
+
+async function editUser(userId) {
+    try {
+        const response = await fetch(`/api/users/${userId}`);
+        
+        if (!response.ok) {
+            throw new Error('Erro ao buscar dados do usuário');
+        }
+        
+        const user = await response.json();
+        openUserModal(user);
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Erro ao carregar dados do usuário: ' + error.message);
+    }
+}
+
+function deleteUser(userId) {
+    const userRow = document.querySelector(`tr[data-user-id="${userId}"]`);
+    const username = userRow.querySelector('.user-info').textContent.trim();
+    
+    userToDelete = userId;
+    document.getElementById('deleteUserName').textContent = username;
+    document.getElementById('deleteModal').style.display = 'block';
+}
+
+function closeDeleteModal() {
+    document.getElementById('deleteModal').style.display = 'none';
+    userToDelete = null;
+}
+
+async function confirmDelete() {
+    if (!userToDelete) return;
+    
+    try {
+        const response = await fetch(`/api/users/${userToDelete}`, {
+            method: 'DELETE',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || 'Erro ao excluir usuário');
+        }
+        
+        const result = await response.json();
+        alert(result.message || 'Usuário excluído com sucesso!');
+        closeDeleteModal();
+        location.reload();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert('Erro ao excluir usuário: ' + error.message);
+    }
+}
+
+async function toggleUserStatus(userId, isCurrentlyActive) {
+    const action = isCurrentlyActive ? 'desativar' : 'ativar';
+    
+    if (!confirm(`Tem certeza que deseja ${action} este usuário?`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/api/users/${userId}/status`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                is_active: !isCurrentlyActive
+            })
+        });
+        
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.error || `Erro ao ${action} usuário`);
+        }
+        
+        const result = await response.json();
+        alert(result.message || `Usuário ${action === 'ativar' ? 'ativado' : 'desativado'} com sucesso!`);
+        location.reload();
+        
+    } catch (error) {
+        console.error('Error:', error);
+        alert(`Erro ao ${action} usuário: ` + error.message);
+    }
+}
+
+function searchUsers() {
+    const searchTerm = document.getElementById('userSearchInput').value.toLowerCase();
+    const userRows = document.querySelectorAll('#usersTableBody tr');
+    
+    userRows.forEach(row => {
+        const username = row.getAttribute('data-username');
+        const name = row.getAttribute('data-name');
+        const matches = username.includes(searchTerm) || name.includes(searchTerm);
+        row.style.display = matches ? '' : 'none';
+    });
+}
+
+// Event Listeners
+document.addEventListener('DOMContentLoaded', function() {
+    const userForm = document.getElementById('userForm');
+    
+    userForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        
+        const password = document.getElementById('userPassword').value;
+        const confirmPassword = document.getElementById('userConfirmPassword').value;
+        const isEditing = !!currentUserId;
+        
+        // Validação de senha
+        if (!isEditing && password.length < 6) {
+            alert('A senha deve ter pelo menos 6 caracteres!');
+            return;
+        }
+        
+        if (password && password !== confirmPassword) {
+            alert('As senhas não coincidem!');
+            return;
+        }
+        
+        const formData = {
+            full_name: document.getElementById('userFullName').value,
+            username: document.getElementById('userUsername').value,
+            email: document.getElementById('userEmail').value,
+            is_active: document.getElementById('userIsActive').checked
+        };
+        
+        // Adiciona senha apenas se foi preenchida
+        if (password) {
+            formData.password = password;
+        }
+        
+        try {
+            const url = isEditing ? `/api/users/${currentUserId}` : '/api/users';
+            const method = isEditing ? 'PUT' : 'POST';
+            
+            const response = await fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData)
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || `Erro ao ${isEditing ? 'atualizar' : 'criar'} usuário`);
+            }
+            
+            const data = await response.json();
+            alert(data.message || `Usuário ${isEditing ? 'atualizado' : 'criado'} com sucesso!`);
+            closeUserModal();
+            location.reload();
+            
+        } catch (error) {
+            alert(error.message);
+            console.error('Error:', error);
+        }
+    });
+});
+
+// Fechar modais ao clicar fora
+window.addEventListener('click', function(e) {
+    const userModal = document.getElementById('userModal');
+    const deleteModal = document.getElementById('deleteModal');
+    
+    if (e.target === userModal) {
+        closeUserModal();
+    }
+    if (e.target === deleteModal) {
+        closeDeleteModal();
+    }
+});
+</script>
+
+<style>
+.modal-sm {
+    max-width: 500px;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+.checkbox-label {
+    margin: 0;
+    cursor: pointer;
+}
+
+.form-text {
+    font-size: 12px;
+    color: #6c757d;
+    margin-top: 5px;
+}
+
+.text-danger {
+    color: #dc3545;
+}
+</style>
+{% endblock %}
